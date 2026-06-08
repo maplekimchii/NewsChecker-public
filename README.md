@@ -16,7 +16,11 @@ A large, statistically significant drop means the model learned *publication fin
 
 ---
 
-## Results (Experiment 1 — Binary Detection)
+## Results
+
+All experiments complete. Numbers traced to timestamped `results/*.json` in the private repo.
+
+### Experiment 1 — Binary Detection (biased / non-biased)
 
 Evaluated on BABE (~3,700 expert-annotated sentences), 3 random seeds, test set touched once per model.
 
@@ -24,8 +28,51 @@ Evaluated on BABE (~3,700 expert-annotated sentences), 3 random seeds, test set 
 |---|---|---|
 | Test Macro F1 | **0.870 ± 0.005** | [0.829, 0.907] |
 | Test Biased-class F1 | **0.880 ± 0.004** | [0.835, 0.917] |
+| ROC AUC | **0.937** | (seed 42) |
+| PR AUC | **0.956** | (seed 42) |
+| Biased F1 @ tuned threshold | **0.919** | threshold = 0.40, seed 42 |
 
-Bootstrap 95% CIs reported per seed. Ablation results (outlet-holdout, topic-holdout) pending a full Kaggle run.
+### Experiment 2 — Factuality Classification (3-class)
+
+`factual` / `somewhat` / `opinionated` from BABE's real `label_opinion` annotations.
+
+| Metric | Mean ± Std |
+|---|---|
+| Test Macro F1 | **0.794 ± 0.024** |
+
+### Experiment 3 — Generalization Ablations (the central finding)
+
+The headline metric is the **gap** = in-distribution macro F1 − held-out macro F1, measured by the same trained model on matched test sets.
+
+**Outlet holdout (9 folds):**
+
+| | Value |
+|---|---|
+| Mean in-dist macro F1 | 0.859 |
+| Mean held-out macro F1 | 0.783 |
+| **Mean gap** | **0.076 ± 0.047** |
+| Folds significant (p < 0.05) | **5 / 9** |
+
+Largest gaps: Federalist (+0.134, p=0.010), Reuters (+0.119, p<0.001), Fox News (+0.098, p=0.010), USA Today (+0.095, p=0.024), MSNBC (+0.076, p=0.040).
+
+**Topic holdout (22 folds):**
+
+| | Value |
+|---|---|
+| Mean in-dist macro F1 | 0.870 |
+| Mean held-out macro F1 | 0.835 |
+| **Mean gap** | **0.036 ± 0.069** |
+| Folds significant (p < 0.05) | **4 / 22** |
+
+Topic fingerprinting is weaker and less consistent than outlet fingerprinting. Some topics (gun control, vaccine) show negative gaps — the model generalizes *better* to those topics than in-distribution, likely because their vocabulary is distinctive enough to learn from.
+
+### vs. GPT-4o-mini Zero-Shot Baseline (200 seeded test sentences)
+
+| Model | Macro F1 | Biased F1 |
+|---|---|---|
+| GPT-4o-mini (zero-shot) | 0.778 | 0.829 |
+| DeBERTa-v3-base (fine-tuned) | **0.870** | **0.880** |
+| **Improvement** | **+9.2 pp** | **+5.1 pp** |
 
 ---
 
@@ -122,7 +169,8 @@ Bootstrap 95% CIs reported per seed. Ablation results (outlet-holdout, topic-hol
 - Labels are human annotator judgments, not objective ground truth — we model *perceived* bias
 - ~3,700 sentences is small; single-seed estimates are within noise (hence multi-seed + CIs)
 - Center/neutral text is hardest to classify; expect lower recall on non-biased examples
-- If the outlet-holdout gap is large, the model has partially learned fingerprints — that is a finding to report, not a failure to hide
+- **Outlet fingerprinting is real**: 5/9 outlet-holdout folds are significant — the model does partially learn publication style. Reuters and Federalist show the largest drops (0.119 and 0.134 gap). This is a finding, not a failure
+- **Topic fingerprinting is weak**: only 4/22 topic-holdout folds are significant, and some topics generalize *better* OOD — the bias signal appears more topic-robust than outlet-robust
 - Left/right direction classification is out of scope (contested labels, weaker data)
 
 ---
